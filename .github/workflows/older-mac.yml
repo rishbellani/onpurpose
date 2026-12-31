@@ -1,0 +1,39 @@
+name: Laptop app for older Macs
+# The normal app needs macOS 13. This one uses Electron 32, the last to support macOS 10.15.
+# That Electron gets no more security updates, so only use it where the normal app will not open.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/older-mac.yml']
+permissions:
+  contents: read
+jobs:
+  older-mac:
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    defaults:
+      run: { working-directory: desktop, shell: bash }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: desktop/package-lock.json }
+      - run: npm ci && node node_modules/ffmpeg-static/install.js
+        env: { GITHUB_TOKEN: '${{ github.token }}' }
+      - run: npm test
+      - run: npm run dist -- --mac --x64 -c.electronVersion=32.3.3 '-c.artifactName=OnPurpose-${version}-older-mac.${ext}'
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
+      - name: Check the oldest macOS and the tools
+        run: |
+          MIN=$(/usr/libexec/PlistBuddy -c 'Print LSMinimumSystemVersion' dist/mac/OnPurpose.app/Contents/Info.plist)
+          echo "needs macOS $MIN"; test "$MIN" = 10.15
+          node test/mac-arch.js dist/mac/OnPurpose.app/Contents/MacOS/OnPurpose x64
+          codesign --verify --deep --strict dist/mac/OnPurpose.app
+      - name: Use the packaged app like a person would
+        timeout-minutes: 6
+        run: |
+          mkdir -p shots
+          npm i --no-save --no-audit --no-fund playwright-core
+          APP="$PWD/dist/mac/OnPurpose.app/Contents/MacOS/OnPurpose" node test/window.cjs shots
+      - uses: actions/upload-artifact@v4
+        with: { name: OnPurpose-older-mac, path: 'desktop/dist/*.dmg', if-no-files-found: error }
