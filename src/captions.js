@@ -4,6 +4,9 @@ import { FormData } from 'undici';
 import { config } from './config.js';
 import { raw, readJson } from './net.js';
 import { ffmpeg } from './media.js';
+import { phrases } from './phrases.js';
+
+export { phrases };
 
 const secs = (t) => t.replace(',', '.').split(':').reduce((a, b) => a * 60 + Number(b), 0);
 const pad = (n, w = 2) => String(n).padStart(w, '0');
@@ -30,20 +33,6 @@ export function toSrt(list) {
 }
 export const cut = (list, start, end) => list.filter((c) => c.e > start && c.s < end)
   .map((c) => ({ s: Math.max(0, c.s - start), e: Math.min(end, c.e) - start, t: c.t }));
-
-/** Break long lines into short on-screen phrases, sharing the time by length. */
-export function phrases(list, maxWords) {
-  return list.flatMap((c) => {
-    const words = c.t.split(/\s+/);
-    const n = Math.ceil(words.length / maxWords);
-    const step = (c.e - c.s) / words.length;
-    return Array.from({ length: n }, (_, i) => {
-      const part = words.slice(i * maxWords, (i + 1) * maxWords);
-      const s = c.s + i * maxWords * step;
-      return { s, e: s + part.length * step, t: part.join(' ') };
-    });
-  });
-}
 
 const assTime = (x) => { const cs = Math.round(x * 100); return `${Math.floor(cs / 360000)}:${pad(Math.floor(cs / 6000) % 60)}:${pad(Math.floor(cs / 100) % 60)}.${pad(cs % 100)}`; };
 const assText = (t) => t.replace(/\\/g, '\u29f5').replace(/[{}]/g, (c) => (c === '{' ? '(' : ')')).replace(/\s*\n\s*/g, '\\N');

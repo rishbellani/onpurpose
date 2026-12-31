@@ -5,11 +5,13 @@ import { TMP } from './config.js';
 import { id } from './util.js';
 import { buildAss, cut } from './captions.js';
 
-function exec(cmd, args, { cwd, keep = 'stderr' } = {}) {
+// The desktop app ships its own copies and says where they are.
+const TOOLS = { ffmpeg: process.env.FFMPEG_PATH || 'ffmpeg', ffprobe: process.env.FFPROBE_PATH || 'ffprobe' };
+function exec(cmd, args, { cwd, keep = 'stderr', onOut, signal } = {}) {
   return new Promise((ok, no) => {
-    const p = spawn(cmd, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+    const p = spawn(TOOLS[cmd], args, { cwd, signal, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '', err = '';
-    p.stdout.on('data', (d) => { out += d; });
+    p.stdout.on('data', (d) => { if (onOut) onOut(d); else out += d; });
     p.stderr.on('data', (d) => { err += d; if (keep !== 'all' && err.length > 20000) err = err.slice(-10000); });
     p.on('error', no);
     p.on('close', (c) => (c === 0 ? ok({ out, err }) : no(new Error(`${cmd} failed: ${err.trim().split('\n').slice(-3).join(' ').slice(0, 400)}`))));
@@ -40,6 +42,20 @@ export async function thumbnail(file, info, out) {
   const at = info.kind === 'video' ? ['-ss', String(Math.min(2, (info.duration || 0) / 4))] : [];
   await ffmpeg([...at, '-i', file, '-an', '-frames:v', '1', '-vf', "scale='min(720,iw)':-2", '-q:v', '4', out]);
   return fs.existsSync(out);
+}
+
+/** Loudness over time, for drawing a waveform: one byte per step. */
+export async function peaks(file, perSecond = 20, { signal } = {}) {
+  const rate = 4000, step = rate / perSecond, out = [];
+  let top = 0, n = 0;
+  await exec('ffmpeg', ['-v', 'error', '-nostdin', ...LOCAL, '-i', file, '-vn', '-ac', '1', '-ar', String(rate), '-f', 'u8', 'pipe:1'], { signal, onOut: (d) => {
+    for (const b of d) { const v = Math.abs(b - 128); if (v > top) top = v; if (++n === step) { out.push(top * 2 > 255 ? 255 : top * 2); top = 0; n = 0; } }
+  } });
+  return Uint8Array.from(out);
+}
+/** A small copy any browser window can play, for formats it cannot. */
+export async function proxy(file, out, { signal } = {}) {
+  await ffmpeg(['-i', file, '-map', '0:v:0?', '-map', '0:a:0?', '-vf', "scale=-2:'min(720,ih)',format=yuv420p", '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '26', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', '-f', 'mp4', out], { signal });
 }
 
 /** Split at natural pauses into pieces between min and max seconds. */
@@ -90,17 +106,18 @@ const even = (n) => Math.max(2, Math.round(n / 2) * 2);
  * Render one post. Returns the path of a new file; the caller deletes it.
  * src: {file, kind, width, height, duration, hasAudio, start, end, captions, cover, logo, headline}
  */
-export async function render(src, cfg, preview) {
+export async function render(src, cfg, preview, { onProgress, signal, font } = {}) {
   const dir = path.join(TMP, `r-${id()}`);
   fs.mkdirSync(dir);
   try {
     const start = src.start || 0, end = src.end || src.duration || 0, len = Math.max(0, end - start);
     const trim = src.kind === 'image' ? [] : [...(start ? ['-ss', String(start)] : []), ...(len ? ['-t', String(preview ? Math.min(preview, len) : len)] : [])];
     const done = (name) => { const f = path.join(TMP, `${id()}${path.extname(name)}`); fs.renameSync(path.join(dir, name), f); return f; };
+    const run = (args) => ffmpeg(onProgress ? ['-progress', 'pipe:1', '-nostats', ...args] : args, { cwd: dir, signal, onOut: onProgress && ((d) => { const m = /out_time_us=(\d+)/.exec(String(d)); if (m && len) onProgress(Math.min(1, m[1] / 1e6 / len)); }) });
     const af = cfg.loudness ? ['-af', 'loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000'] : [];
     if (cfg.output === 'audio' && src.kind !== 'image') {
       if (src.kind === 'video' && !src.hasAudio) throw new Error('This video has no sound to export.');
-      await ffmpeg([...trim, '-i', src.file, '-vn', ...af, '-c:a', 'libmp3lame', '-b:a', '160k', 'out.mp3'], { cwd: dir });
+      await run([...trim, '-i', src.file, '-vn', ...af, '-c:a', 'libmp3lame', '-b:a', '160k', 'out.mp3']);
       return done('out.mp3');
     }
     let [w, h] = SIZES[cfg.aspect] || [];
@@ -134,7 +151,8 @@ export async function render(src, cfg, preview) {
     const caps = cfg.captions && src.captions?.length && src.kind !== 'image' ? cut(src.captions, start, end || Infinity) : [];
     if (caps.length || src.headline) {
       fs.writeFileSync(path.join(dir, 't.ass'), buildAss({ w, h, captions: caps, headline: src.headline, duration: len, cfg }));
-      next('ass=t.ass');
+      if (font) fs.copyFileSync(font, path.join(dir, 'caption-font.otf'));
+      next(font ? 'ass=t.ass:fontsdir=.' : 'ass=t.ass');
     }
     if (cfg.progress && len) {
       const bar = Math.max(8, even(h * 0.008));
@@ -148,12 +166,12 @@ export async function render(src, cfg, preview) {
       cur = 'lo';
     }
     if (src.kind === 'image') {
-      await ffmpeg([...inputs, '-filter_complex', g.join(';'), '-map', `[${cur}]`, '-frames:v', '1', '-q:v', '2', 'out.jpg'], { cwd: dir });
+      await run([...inputs, '-filter_complex', g.join(';'), '-map', `[${cur}]`, '-frames:v', '1', '-q:v', '2', 'out.jpg']);
       return done('out.jpg');
     }
     next('format=yuv420p');
-    await ffmpeg([...inputs, '-filter_complex', g.join(';'), '-map', `[${cur}]`, '-map', '0:a?', ...(src.kind === 'audio' || src.hasAudio ? af : []),
-      '-r', '30', '-c:v', 'libx264', '-preset', preview ? 'ultrafast' : 'veryfast', '-crf', preview ? '28' : '20', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', 'out.mp4'], { cwd: dir });
+    await run([...inputs, '-filter_complex', g.join(';'), '-map', `[${cur}]`, '-map', '0:a?', ...(src.kind === 'audio' || src.hasAudio ? af : []),
+      '-r', '30', '-c:v', 'libx264', '-preset', preview ? 'ultrafast' : 'veryfast', '-crf', preview ? '28' : '20', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', 'out.mp4']);
     return done('out.mp4');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 }

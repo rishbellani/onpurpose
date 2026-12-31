@@ -11,3 +11,8 @@ mobile/android/local.properties
 mobile/ios/*.xcodeproj
 mobile/ios/build
 mobile/ios/OnPurpose/Info.plist
+
+desktop/node_modules
+desktop/engine
+desktop/ui/phrases.js
+desktop/dist

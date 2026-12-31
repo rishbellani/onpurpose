@@ -6,7 +6,30 @@ For whoever, person or agent, picks this up next.
 
 The owner asked for a free content repurposing app named OnPurpose (onpurpose.io), covering what paid tools in this field offer, with nothing locked, and this document in the repo. Code, name, logo, layout and wording are original. Keep it that way: do not copy another product's text, images or design.
 
-## Status
+## Current direction: the laptop app (`desktop/`)
+
+On 31 December 2026 the owner, Rish, changed course. **Build the laptop app (Mac and Windows) first.** The server version and the phone apps stay in the repo for later. Decisions so far:
+
+- Everything runs on the person's laptop: no server, no sign-in, no running costs.
+- Every feature is free with no limits: recordings, videos, brands, accounts, link pages.
+- **Scheduled posting is for a later version.** Do not add it now.
+- Later ideas, not started: a browser version, and optional sync through each person's own Google Drive.
+- Do not spend money, send email or publish releases without asking Rish.
+
+| File in `desktop/` | Job | State |
+| --- | --- | --- |
+| `engine.js` | Copies the shared video engine from `../src` into `engine/` (not committed) | Done |
+| `work.js` | Library, clips, captions, brands, making videos, direct posting, results, link pages | Done, `npm test` passes |
+| `places.js` | Platforms and the shape each wants | Done |
+| `main.js`, `preload.cjs` | Electron window, file access, menus. The page can only use `desk.call(name, ...)` | Written, not yet run |
+| `ui/` | The editor window: `index.html`, `app.js`, `app.css` | **To do** unless present |
+| Installers | electron-builder settings and a GitHub workflow for Mac and Windows | **To do** unless present |
+
+The page loads from `desk://app/`; recordings are read as `desk://media/<source|proxy|thumb|logo>/<id>`. `calls` in `main.js` lists every action the page can use. `ui/phrases.js` is copied by `engine.js` so the preview splits captions exactly as the finished video does.
+
+Direct posting covers Bluesky, Mastodon, Telegram and Discord, which need no company key. For the rest, the app opens the platform and shows the finished file. Unsigned installers show a warning on first open; removing it needs paid certificates (Apple is $99 a year).
+
+## Status of the server version
 
 Built and tested: accounts, workspaces, roles, invites, client review links, upload library, watched sources, filters, clips, pause detection, captions (upload, edit, burn in, transcribe through a Whisper server), templates, audiograms, manual/instant/weekly publishing, stagger, bulk scheduling, approval, calendar, history, retries, hosted podcast feed, link pages with stories, post results, public site.
 
