@@ -35,6 +35,12 @@ Google, Meta and TikTok review apps before they work for the public. Until then 
 
 YouTube and TikTok do not let apps download videos, so as sources they list new videos and wait for you to add the original file.
 
+## Phone apps
+
+`mobile/` holds an Android and an iPhone app. Both open your OnPurpose server, so run that first. GitHub builds and tests them on every push; the iPhone file it makes is unsigned. Details are in [HANDOFF.md](HANDOFF.md).
+
+The website can also be added to a phone's home screen from the browser.
+
 ## Tests
 
 ```bash

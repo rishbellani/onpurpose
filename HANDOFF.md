@@ -31,6 +31,17 @@ Built and tested: accounts, workspaces, roles, invites, client review links, upl
 
 To add a channel, export an object with `id`, `name`, `roles`, `media`, `auth` and `list` and/or `publish`, then add it to `src/platforms/index.js`. Forms and pages pick it up.
 
+## Phone apps
+
+The owner wants people to install OnPurpose on iPhone and Android by sideloading through Publik, not through the app stores.
+
+Both apps are thin shells in `mobile/` that open the OnPurpose server. **They do nothing without a server online.** They ask for its address on first launch, unless one is built in (`onpurposeServer` in `gradle.properties`, `ONPURPOSE_SERVER` in `project.yml`, or the `server` box when running the workflow by hand).
+
+- **Platform sign-ins:** Google and others refuse sign-ins inside an app window, so they open in the phone's browser. `/oauth/<channel>` then hands the answer back through `onpurpose://oauth/...`, and the app opens the same address with its own session. All the usual checks still run.
+- **Android:** `cd mobile/android && ./gradlew assembleRelease`, with `ONPURPOSE_KEYSTORE` and `ONPURPOSE_KEY_PASSWORD` set. The signing key is not in this repo; the owner keeps it. Phones refuse an update signed with a different key.
+- **iPhone:** `.github/workflows/apps.yml` builds an *unsigned* IPA on a Mac runner. iPhones only run signed apps, so it must be signed with an Apple ID or developer account before it installs. How Publik handles this has not been checked.
+- The same workflow opens both apps on emulated phones and saves screenshots. Neither has been tried on a real phone.
+
 ## Rules worth keeping
 
 - Never post twice. A post interrupted while sending is marked failed, not retried.
@@ -54,7 +65,7 @@ To add a channel, export an object with `id`, `name`, `roles`, `media`, `auth` a
 ## Next
 
 1. Register developer apps and test each channel with a real account. Google, Meta and TikTok each review apps before the public can use them.
-2. Choose a host with a persistent disk, point the domain at it and set `PUBLIC_URL`. Nobody has confirmed the domain is owned.
+2. Put it online first: everything else needs it, the phone apps included. It needs a host with a persistent disk, and `PUBLIC_URL` set to its address. Render was suggested; its free plan sleeps and keeps no files, so it will not do. Nobody has confirmed the domain is owned. Then build that address into the phone apps.
 3. Add password reset and email verification. Both need an email service.
 4. Add carousels: an item holds one file today, so this needs an item-to-files table and changes to each `publish`.
 5. Before opening sign-up to the public, add a storage limit per account, since video fills disks quickly, and have someone review `/privacy` and `/terms`.
