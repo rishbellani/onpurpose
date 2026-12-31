@@ -8,6 +8,8 @@ if (process.env.ONPURPOSE_DATA) app.setPath('userData', process.env.ONPURPOSE_DA
 process.env.DATA_DIR = path.join(app.getPath('userData'), 'OnPurpose');
 process.env.FFMPEG_PATH = out((await import('ffmpeg-static')).default);
 process.env.FFPROBE_PATH = out((await import('ffprobe-static')).default.path);
+// Nothing goes online unless the person posts something: no dictionary or component downloads.
+app.commandLine.appendSwitch('disable-component-update'); app.commandLine.appendSwitch('disable-background-networking');
 protocol.registerSchemesAsPrivileged([{ scheme: 'desk', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
 if (!app.requestSingleInstanceLock()) app.quit();
 
@@ -82,6 +84,7 @@ async function openWindow() {
 // Not awaited: Electron only becomes ready once this file has finished loading.
 app.whenReady().then(async () => {
   protocol.handle('desk', serve);
+  session.defaultSession.setSpellCheckerEnabled(false);
   session.defaultSession.setPermissionRequestHandler((_, __, done) => done(false));
   const { encrypt, decrypt } = await import('./engine/util.js');
   work.setup({ outDir: path.join(app.getPath('videos'), 'OnPurpose'), font: out(path.join(here, 'assets/caption-font.otf')), vault: {
