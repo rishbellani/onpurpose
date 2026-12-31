@@ -38,21 +38,9 @@ jobs:
         env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
       - uses: actions/upload-artifact@v4
         with: { name: 'OnPurpose-${{ matrix.name }}', path: '${{ matrix.file }}', if-no-files-found: error }
-      # Apple chip Macs are often all taken, so the Intel one makes that version too. Only the
-      # mac-apple-silicon job can also test it.
-      - name: Also build for Apple chips
-        if: matrix.name == 'mac-intel'
-        run: |
-          rm node_modules/ffmpeg-static/ffmpeg dist/*.dmg
-          npm_config_arch=arm64 node node_modules/ffmpeg-static/install.js
-          file node_modules/ffmpeg-static/ffmpeg node_modules/ffprobe-static/bin/darwin/arm64/ffprobe
-          npm run dist -- --mac --arm64
-          codesign --verify --deep --strict dist/mac-arm64/OnPurpose.app && echo "signature ok"
-          file dist/mac-arm64/OnPurpose.app/Contents/Resources/app.asar.unpacked/node_modules/ffmpeg-static/ffmpeg
-        env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false', GITHUB_TOKEN: '${{ github.token }}' }
-      - uses: actions/upload-artifact@v4
-        if: matrix.name == 'mac-intel'
-        with: { name: OnPurpose-mac-apple-silicon-untested, path: 'desktop/dist/*arm64.dmg', if-no-files-found: error }
+      - name: Check that every tool is made for this Mac
+        if: runner.os == 'macOS'
+        run: node test/mac-arch.js "${{ matrix.app }}"
       - name: Use the packaged app like a person would
         timeout-minutes: 6
         run: |
@@ -62,3 +50,20 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'screens-${{ matrix.name }}', path: desktop/shots, if-no-files-found: ignore }
+      # Apple chip Macs are often all taken, so the Intel one makes that version too. Only the
+      # mac-apple-silicon job can also use it. This swaps tools, so it stays last.
+      - name: Also build for Apple chips
+        if: ${{ !cancelled() && matrix.name == 'mac-intel' }}
+        run: |
+          rm -rf node_modules/ffmpeg-static/ffmpeg node_modules/@ffprobe-installer/darwin-x64 dist
+          npm_config_arch=arm64 node node_modules/ffmpeg-static/install.js
+          mkdir -p node_modules/@ffprobe-installer/darwin-arm64
+          npm pack --silent @ffprobe-installer/darwin-arm64@5.0.1 --pack-destination "$RUNNER_TEMP"
+          tar xzf "$RUNNER_TEMP"/ffprobe-installer-darwin-arm64-5.0.1.tgz -C node_modules/@ffprobe-installer/darwin-arm64 --strip-components 1
+          npm run dist -- --mac --arm64
+          node test/mac-arch.js dist/mac-arm64/OnPurpose.app/Contents/MacOS/OnPurpose arm64
+          codesign --verify --deep --strict dist/mac-arm64/OnPurpose.app
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false', GITHUB_TOKEN: '${{ github.token }}' }
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && matrix.name == 'mac-intel' }}
+        with: { name: OnPurpose-mac-apple-silicon-untested, path: 'desktop/dist/*arm64.dmg', if-no-files-found: error }

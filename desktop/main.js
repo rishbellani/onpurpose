@@ -7,7 +7,7 @@ const here = import.meta.dirname, out = (p) => p.replace('app.asar', 'app.asar.u
 if (process.env.ONPURPOSE_DATA) app.setPath('userData', process.env.ONPURPOSE_DATA);
 process.env.DATA_DIR = path.join(app.getPath('userData'), 'OnPurpose');
 process.env.FFMPEG_PATH = out((await import('ffmpeg-static')).default);
-process.env.FFPROBE_PATH = out((await import('ffprobe-static')).default.path);
+process.env.FFPROBE_PATH = out((await import('@ffprobe-installer/ffprobe')).default.path);
 // Nothing goes online unless the person posts something: no dictionary or component downloads.
 app.commandLine.appendSwitch('disable-component-update'); app.commandLine.appendSwitch('disable-background-networking');
 protocol.registerSchemesAsPrivileged([{ scheme: 'desk', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);

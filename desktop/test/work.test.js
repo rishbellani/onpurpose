@@ -2,7 +2,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import http from 'node:http';
 import { execFileSync } from 'node:child_process';
-import ffmpeg from 'ffmpeg-static'; import ffprobe from 'ffprobe-static';
+import ffmpeg from 'ffmpeg-static'; import ffprobe from '@ffprobe-installer/ffprobe';
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'opd-'));
 for (const k of ['HTTPS_PROXY', 'HTTP_PROXY', 'https_proxy', 'http_proxy']) delete process.env[k];
 Object.assign(process.env, { DATA_DIR: path.join(dir, 'data'), FFMPEG_PATH: ffmpeg, FFPROBE_PATH: ffprobe.path, ALLOW_PRIVATE_NET: '1' });
