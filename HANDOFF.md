@@ -1,0 +1,61 @@
+# Handoff
+
+For whoever, person or agent, picks this up next.
+
+## The request
+
+The owner asked for a free content repurposing app named OnPurpose (onpurpose.io), covering what paid tools in this field offer, with nothing locked, and this document in the repo. Code, name, logo, layout and wording are original. Keep it that way: do not copy another product's text, images or design.
+
+## Status
+
+Built and tested: accounts, workspaces, roles, invites, client review links, upload library, watched sources, filters, clips, pause detection, captions (upload, edit, burn in, transcribe through a Whisper server), templates, audiograms, manual/instant/weekly publishing, stagger, bulk scheduling, approval, calendar, history, retries, hosted podcast feed, link pages with stories, post results, public site.
+
+`npm test` covers these with real ffmpeg renders and stand-in servers for RSS, Mastodon, webhooks and Whisper.
+
+**Not tested against the live service:** every channel in `src/platforms/oauth.js`, plus Bluesky, Telegram and Discord. They were written from knowledge of each API and need one real account each. Expect small fixes.
+
+## Map
+
+| File | Job |
+| --- | --- |
+| `src/server.js` | HTTP, static files, OAuth return, podcast feed, media links |
+| `src/api.js` | Every JSON route, with its minimum role |
+| `src/engine.js` | Sync, planning, download, render, publish, retry |
+| `src/schedule.js` | Weekly slots across time zones |
+| `src/media.js`, `src/captions.js` | ffmpeg, clips, subtitles, transcription |
+| `src/platforms/` | `open.js` (paste details), `oauth.js` (developer apps), `index.js` (registry, tokens) |
+| `src/pages.js` | Public pages |
+| `src/bio.js` | Link pages at `/@name`, stories, visit counts |
+| `src/results.js` | Views, likes and comments per post, per day |
+| `public/app.js` | The app. `review.js` is the client page |
+
+To add a channel, export an object with `id`, `name`, `roles`, `media`, `auth` and `list` and/or `publish`, then add it to `src/platforms/index.js`. Forms and pages pick it up.
+
+## Rules worth keeping
+
+- Never post twice. A post interrupted while sending is marked failed, not retried.
+- `safe()` in `src/net.js` is for any address a user typed. It blocks private networks. `raw()` is only for fixed platform hosts.
+- Every query on workspace data includes `ws`.
+- Non-GET API calls need the `x-onpurpose: 1` header (cross-site protection).
+- Tokens are encrypted with `APP_SECRET` or `data/secret.key`.
+
+## Known gaps
+
+| Feature | State |
+| --- | --- |
+| Drive and Dropbox backup, Zoom source, Threads, LinkedIn, X, Pinterest | Written, not tested live |
+| YouTube and TikTok as sources | New videos are detected and the user adds the file, because their APIs do not offer downloads |
+| Results | Views on YouTube, TikTok and Facebook. Likes and comments only on Instagram, Bluesky and Mastodon |
+| Photo carousels and slideshows | Missing |
+| Stories between platforms | Posting to Instagram Stories only |
+| Snapchat, Amazon, Twitch, SoundCloud, Lens | Missing. Snapchat and Amazon need partner approval |
+| Password reset, email verification | Missing |
+
+## Next
+
+1. Register developer apps and test each channel with a real account. Google, Meta and TikTok each review apps before the public can use them.
+2. Choose a host with a persistent disk, point the domain at it and set `PUBLIC_URL`. Nobody has confirmed the domain is owned.
+3. Add password reset and email verification. Both need an email service.
+4. Add carousels: an item holds one file today, so this needs an item-to-files table and changes to each `publish`.
+5. Before opening sign-up to the public, add a storage limit per account, since video fills disks quickly, and have someone review `/privacy` and `/terms`.
+6. Build the Docker image once. The file is written but has not been built.

@@ -1,0 +1,19 @@
+{
+  "name": "onpurpose",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Free, self-hostable content repurposing: one source in, every channel out.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning src/server.js",
+    "dev": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning --watch src/server.js",
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js"
+  },
+  "dependencies": {
+    "undici": "^6.29.2"
+  }
+}
