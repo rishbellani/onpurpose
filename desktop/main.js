@@ -71,7 +71,7 @@ function menu() {
   ]));
 }
 async function openWindow() {
-  win = new BrowserWindow({ width: 1320, height: 860, minWidth: 980, minHeight: 640, title: 'OnPurpose', backgroundColor: '#0f1713', show: false, icon: path.join(here, 'build/icon.png'), webPreferences: { preload: path.join(here, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false } });
+  win = new BrowserWindow({ width: 1320, height: 860, minWidth: 980, minHeight: 640, title: 'OnPurpose', backgroundColor: '#0f1713', show: false, icon: path.join(here, 'assets/icon.png'), webPreferences: { preload: path.join(here, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false } });
   win.once('ready-to-show', () => win.show());
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e) => e.preventDefault());
@@ -79,21 +79,22 @@ async function openWindow() {
   win.on('closed', () => { win = null; });
   await win.loadURL('desk://app/');
 }
-await app.whenReady();
-protocol.handle('desk', serve);
-session.defaultSession.setPermissionRequestHandler((_, __, done) => done(false));
-const sealed = safeStorage.isEncryptionAvailable();
-if (!sealed) console.warn('This computer has no keychain, so account keys are protected only by a key file.');
-const { encrypt, decrypt } = await import('./engine/util.js');
-work.setup({ outDir: path.join(app.getPath('videos'), 'OnPurpose'), font: out(path.join(here, 'build/caption-font.otf')), vault: {
-  seal: (o) => (sealed ? `k:${safeStorage.encryptString(JSON.stringify(o)).toString('base64')}` : `f:${encrypt(o)}`),
-  open: (s) => (s.startsWith('k:') ? JSON.parse(safeStorage.decryptString(Buffer.from(s.slice(2), 'base64'))) : decrypt(s.slice(2))),
-} });
-let due;
-work.events.on('change', () => { clearTimeout(due); due = setTimeout(() => win?.webContents.send('change'), 40); });
-work.events.on('progress', (id, p) => win?.webContents.send('progress', id, p));
-menu();
-await openWindow();
+// Not awaited: Electron only becomes ready once this file has finished loading.
+app.whenReady().then(async () => {
+  protocol.handle('desk', serve);
+  session.defaultSession.setPermissionRequestHandler((_, __, done) => done(false));
+  const { encrypt, decrypt } = await import('./engine/util.js');
+  work.setup({ outDir: path.join(app.getPath('videos'), 'OnPurpose'), font: out(path.join(here, 'assets/caption-font.otf')), vault: {
+    // The keychain is only touched once someone connects an account. Without one, a key file is used.
+    seal: (o) => (safeStorage.isEncryptionAvailable() ? `k:${safeStorage.encryptString(JSON.stringify(o)).toString('base64')}` : `f:${encrypt(o)}`),
+    open: (s) => (s.startsWith('k:') ? JSON.parse(safeStorage.decryptString(Buffer.from(s.slice(2), 'base64'))) : decrypt(s.slice(2))),
+  } });
+  let due;
+  work.events.on('change', () => { clearTimeout(due); due = setTimeout(() => win?.webContents.send('change'), 40); });
+  work.events.on('progress', (id, p) => win?.webContents.send('progress', id, p));
+  menu();
+  await openWindow();
+}).catch((e) => { dialog.showErrorBox('OnPurpose could not start', e.message); app.quit(); });
 app.on('second-instance', () => { if (win?.isMinimized()) win.restore(); win?.focus(); });
 app.on('activate', () => { if (!win) openWindow(); });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

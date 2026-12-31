@@ -7,7 +7,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'opd-'));
 for (const k of ['HTTPS_PROXY', 'HTTP_PROXY', 'https_proxy', 'http_proxy']) delete process.env[k];
 Object.assign(process.env, { DATA_DIR: path.join(dir, 'data'), FFMPEG_PATH: ffmpeg, FFPROBE_PATH: ffprobe.path, ALLOW_PRIVATE_NET: '1' });
 const w = await import('../work.js'); const { probe } = await import('../engine/media.js');
-w.setup({ outDir: path.join(dir, 'out'), font: path.join(import.meta.dirname, '../build/caption-font.otf') });
+w.setup({ outDir: path.join(dir, 'out'), font: path.join(import.meta.dirname, '../assets/caption-font.otf') });
 const v = path.join(dir, "It's a talk, 100%.mp4"), a = path.join(dir, 'ep.mp3'); let it;
 const posts = []; const mock = http.createServer(async (q, r) => { const c = []; for await (const x of q) c.push(x); const j = (o) => { r.setHeader('content-type', 'application/json'); r.end(JSON.stringify(o)); };
   if (q.url.endsWith('verify_credentials')) return j({ id: '1', username: 'me' }); if (q.url === '/api/v2/media') return j({ id: 'm', url: 'x' }); if (q.url === '/api/v1/statuses') { posts.push(JSON.parse(Buffer.concat(c))); return j({ id: 's', url: 'https://x.test/s' }); } j({ favourites_count: 4, replies_count: 2 }); });

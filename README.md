@@ -4,6 +4,32 @@ Free content repurposing. Connect a source, choose channels, and OnPurpose resha
 
 OnPurpose is an independent project with its own code, design and text. It is not connected to any other repurposing product or to the platforms it posts to.
 
+## Laptop app (start here)
+
+The laptop app for Mac and Windows is in [`desktop/`](desktop). It does everything on your own laptop: no server, no sign-in, no limits.
+
+- Add a video or podcast, cut clips by dragging, or have it split where people pause
+- Captions from a pasted script or an SRT/VTT file, in three styles
+- One file in the right shape for each platform, made in one go
+- As many brands as you like, each with a logo, colours and its own folder
+- Post straight to Bluesky, Mastodon, Telegram and Discord. For the others it opens the site and shows you the file
+- Link pages you can save and host anywhere
+
+Scheduled posting is planned for a later version.
+
+**Install it:** open the latest green run under [Laptop apps](https://github.com/rishbellani/onpurpose/actions/workflows/laptop.yml) (you need to be signed in to GitHub) and download the file for your laptop from **Artifacts**. The app is not signed with a paid certificate, so the first time you open it:
+
+- **Windows:** choose **More info**, then **Run anyway**.
+- **Mac:** try to open it once, then go to **System Settings > Privacy & Security** and choose **Open Anyway**.
+
+**Run it from the code** (Node 22.13 or newer):
+
+```bash
+cd desktop && npm install && npx install-electron && npm start
+```
+
+The rest of this page is about the server version.
+
 ## Run it
 
 You need Node 22.13 or newer and ffmpeg (with libass), plus the Inter font for captions.

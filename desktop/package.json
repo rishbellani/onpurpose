@@ -23,5 +23,78 @@
   "devDependencies": {
     "electron": "^45.8.3",
     "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "io.onpurpose.desktop",
+    "productName": "OnPurpose",
+    "copyright": "OnPurpose contributors, MIT License",
+    "directories": {
+      "output": "dist",
+      "buildResources": "assets"
+    },
+    "npmRebuild": false,
+    "files": [
+      "main.js",
+      "work.js",
+      "places.js",
+      "preload.cjs",
+      "package.json",
+      "THIRD-PARTY.md",
+      "ui/**",
+      "engine/**",
+      "assets/**",
+      "!node_modules/ffprobe-static/bin/!(${platform})/**",
+      "!node_modules/ffprobe-static/bin/*/!(${arch})/**"
+    ],
+    "asarUnpack": [
+      "node_modules/ffmpeg-static/**",
+      "node_modules/ffprobe-static/**",
+      "assets/caption-font.otf"
+    ],
+    "extraResources": [
+      {
+        "from": "THIRD-PARTY.md",
+        "to": "THIRD-PARTY.md"
+      },
+      {
+        "from": "../LICENSE",
+        "to": "LICENSE.txt"
+      }
+    ],
+    "artifactName": "OnPurpose-${version}-${os}-${arch}.${ext}",
+    "electronFuses": {
+      "runAsNode": false
+    },
+    "icon": "assets/icon.png",
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.video",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "deleteAppDataOnUninstall": false
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "AudioVideo"
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rishbellani/onpurpose.git",
+    "directory": "desktop"
   }
 }

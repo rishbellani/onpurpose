@@ -1,0 +1,49 @@
+name: Laptop apps
+# Builds the Mac and Windows installers, then uses each packaged app like a person would.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['desktop/**', 'src/media.js', 'src/captions.js', 'src/phrases.js', 'src/util.js', 'src/net.js', 'src/config.js', 'src/platforms/**', '.github/workflows/laptop.yml']
+permissions:
+  contents: read
+concurrency:
+  group: laptop-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: windows, on: windows-latest, args: --win --x64, app: dist/win-unpacked/OnPurpose.exe, file: 'desktop/dist/*.exe' }
+          - { name: mac-intel, on: macos-15-intel, args: --mac --x64, app: dist/mac/OnPurpose.app/Contents/MacOS/OnPurpose, file: 'desktop/dist/*.dmg' }
+          - { name: mac-apple-silicon, on: macos-15, args: --mac --arm64, app: dist/mac-arm64/OnPurpose.app/Contents/MacOS/OnPurpose, file: 'desktop/dist/*.dmg' }
+    defaults:
+      run:
+        working-directory: desktop
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: desktop/package-lock.json }
+      - run: npm ci
+      - run: node node_modules/ffmpeg-static/install.js
+        env: { GITHUB_TOKEN: '${{ github.token }}' }
+      - run: npm test
+      - run: npm run dist -- ${{ matrix.args }}
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
+      - uses: actions/upload-artifact@v4
+        with: { name: 'OnPurpose-${{ matrix.name }}', path: '${{ matrix.file }}', if-no-files-found: error }
+      - name: Use the packaged app like a person would
+        timeout-minutes: 6
+        run: |
+          mkdir -p shots
+          npm i --no-save --no-audit --no-fund playwright-core
+          APP="$PWD/${{ matrix.app }}" node test/window.cjs shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'screens-${{ matrix.name }}', path: desktop/shots, if-no-files-found: ignore }

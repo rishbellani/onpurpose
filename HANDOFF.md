@@ -21,9 +21,12 @@ On 31 December 2026 the owner, Rish, changed course. **Build the laptop app (Mac
 | `engine.js` | Copies the shared video engine from `../src` into `engine/` (not committed) | Done |
 | `work.js` | Library, clips, captions, brands, making videos, direct posting, results, link pages | Done, `npm test` passes |
 | `places.js` | Platforms and the shape each wants | Done |
-| `main.js`, `preload.cjs` | Electron window, file access, menus. The page can only use `desk.call(name, ...)` | Written, not yet run |
-| `ui/` | The editor window: `index.html`, `app.js`, `app.css` | **To do** unless present |
-| Installers | electron-builder settings and a GitHub workflow for Mac and Windows | **To do** unless present |
+| `main.js`, `preload.cjs` | Electron window, file access, menus. The page can only use `desk.call(name, ...)` | Done |
+| `ui/` | The editor window: `index.html`, `app.js`, `app.css` | Done |
+| `test/window.cjs` | Uses the real app like a person would, and saves screenshots. `node test/window.cjs <folder>`; set `APP` to test a packaged app | Done |
+| `package.json` `build`, `.github/workflows/laptop.yml` | Mac and Windows installers, each tested after packaging | See the latest run on GitHub |
+
+Never `await app.whenReady()` at the top level of `main.js`: Electron waits for that file to finish, so the app hangs with no window.
 
 The page loads from `desk://app/`; recordings are read as `desk://media/<source|proxy|thumb|logo>/<id>`. `calls` in `main.js` lists every action the page can use. `ui/phrases.js` is copied by `engine.js` so the preview splits captions exactly as the finished video does.
 
