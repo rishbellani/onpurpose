@@ -33,6 +33,7 @@ The page loads from `desk://app/`; recordings are read as `desk://media/<source|
 Lessons from the Mac builds:
 
 - GitHub cancels a Mac job after about 15 minutes if no Mac is free. That is not a failure: use `gh run rerun <id> --failed`.
+- `apple-chip-test.yml` tests an already built Apple chip installer without rebuilding it. Start it from the Actions page with the number of a finished Laptop apps run.
 - The `ffprobe-static` package ships an Intel program labelled as Apple chip. Use `@ffprobe-installer/ffprobe`. `test/mac-arch.js` checks this on every Mac build.
 - One early Intel Mac run found an empty preview a second after opening a video. It has not come back since the test waits longer, so it was probably a slow start, but the cause was never proven.
 

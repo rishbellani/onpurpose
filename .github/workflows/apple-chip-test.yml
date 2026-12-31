@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 15
     strategy:
       fail-fast: false
-      matrix: { on: [macos-14, macos-26] }
+      matrix: { on: [macos-15, macos-26] }
     defaults:
       run: { working-directory: desktop, shell: bash }
     steps:
