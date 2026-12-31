@@ -2,3 +2,12 @@ node_modules
 data
 .env
 *.log
+
+mobile/android/.gradle
+mobile/android/**/build
+mobile/android/local.properties
+*.keystore
+*.jks
+mobile/ios/*.xcodeproj
+mobile/ios/build
+mobile/ios/OnPurpose/Info.plist

@@ -11,7 +11,7 @@ import { page, paths } from './pages.js';
 import { bioPage, follow } from './bio.js';
 
 const PUBLIC = path.join(ROOT, 'public');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const table = routes.map(([m, p, role, fn]) => { const keys = []; return { m, role, fn, keys, re: new RegExp(`^/api${p.replace(/[.]/g, '\\.').replace(/:(\w+)/g, (_, k) => (keys.push(k), '([^/]+)'))}$`) }; });
 const SEC = isHttps ? '; Secure' : '';
 const cookies = (req) => Object.fromEntries((req.headers.cookie || '').split(/;\s*/).filter(Boolean).map((c) => { const i = c.indexOf('='); return [c.slice(0, i), c.slice(i + 1)]; }));
@@ -62,6 +62,10 @@ async function handleApi(req, res, url) {
 async function handleOauth(req, res, url) {
   const p = platforms[url.pathname.split('/')[2]];
   const back = (q) => { addCookie(res, `op_oauth=; Path=/oauth; Max-Age=0${SEC}`); res.writeHead(302, { location: `/app#/connections?${new URLSearchParams(q)}` }); res.end(); };
+  // The phone apps sign in to platforms in the phone's browser, which has no
+  // session here. Hand the answer back to the app, which does. The app then opens
+  // this same address, so every check below still applies.
+  if (p && !cookies(req).op_oauth && url.searchParams.get('state')) return html(res, page('/return', `onpurpose://oauth/${p.id}${url.search}`));
   try {
     const s = unsign(url.searchParams.get('state')), user = sessionUser(cookies(req).op_session);
     const c = decrypt(cookies(req).op_oauth);

@@ -217,6 +217,14 @@ test('pages load and files outside public stay private', async () => {
   for (const p of ['/', '/features', '/channels', '/free', '/for/agencies', '/help', '/app', '/sitemap.xml', '/app.js']) assert.equal((await fetch(`http://127.0.0.1:38911${p}`)).status, 200, p);
   for (const p of ['/nope', '/..%2fpackage.json', '/%2e%2e/src/db.js', '/thumb/aw']) assert.equal((await fetch(`http://127.0.0.1:38911${p}`)).status, 404, p);
 });
+test('the phone apps get platform sign-ins handed back', async () => {
+  const x = await fetch('http://127.0.0.1:38911/oauth/youtube?code=a&state=b%22%3E');
+  const b = await x.text();
+  assert.equal(x.status, 200); assert.ok(b.includes('href="onpurpose://oauth/youtube?code=a&amp;state=b%22%3E"'));
+  const y = await fetch('http://127.0.0.1:38911/oauth/youtube?code=a&state=b', { redirect: 'manual', headers: { cookie: 'op_oauth=junk' } });
+  assert.equal(y.status, 302); assert.match(y.headers.get('location'), /error=/);
+  assert.equal((await (await fetch('http://127.0.0.1:38911/app.webmanifest')).json()).name, 'OnPurpose');
+});
 test('deleting removes files', async () => {
   const f = get('SELECT file FROM items WHERE id=?', video.id).file;
   await me('DELETE', `${W}/items/${video.id}`);

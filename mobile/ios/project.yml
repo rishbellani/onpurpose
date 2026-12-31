@@ -1,0 +1,41 @@
+name: OnPurpose
+options: { bundleIdPrefix: io.onpurpose, deploymentTarget: { iOS: "15.0" } }
+settings:
+  base:
+    MARKETING_VERSION: 1.0.0
+    CURRENT_PROJECT_VERSION: 1
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    # The server the app opens. Leave empty to ask on first launch.
+    ONPURPOSE_SERVER: ""
+targets:
+  OnPurpose:
+    type: application
+    platform: iOS
+    sources: [OnPurpose]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: io.onpurpose.app, ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon } }
+    info:
+      path: OnPurpose/Info.plist
+      properties:
+        CFBundleDisplayName: OnPurpose
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        OnPurposeServer: $(ONPURPOSE_SERVER)
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
+        NSLocalNetworkUsageDescription: Lets the app reach an OnPurpose server on your home network.
+        NSCameraUsageDescription: Lets you record a video or photo to add to your library.
+        NSMicrophoneUsageDescription: Records sound for videos you add to your library.
+        CFBundleURLTypes: [{ CFBundleURLName: io.onpurpose.app, CFBundleURLSchemes: [onpurpose] }]
+  OnPurposeTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies: [{ target: OnPurpose }]
+    settings: { base: { GENERATE_INFOPLIST_FILE: YES } }
+schemes:
+  OnPurpose:
+    build: { targets: { OnPurpose: all, OnPurposeTests: [test] } }
+    test: { targets: [OnPurposeTests] }

@@ -18,7 +18,7 @@ const uses = [['/for/creators', 'Video creators'], ['/for/podcasters', 'Podcaste
 
 const layout = (path, title, about, body) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${xml(title)}</title><meta name="description" content="${xml(about)}"><meta property="og:title" content="${xml(title)}"><meta property="og:description" content="${xml(about)}">
-<link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/site.css"></head><body>
+<link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/icon-180.png"><link rel="manifest" href="/app.webmanifest"><link rel="stylesheet" href="/site.css"></head><body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"><a class="logo" href="/"><img src="/icon.svg" alt="" width="28" height="28">OnPurpose</a>
 <nav aria-label="Main">${nav.map(([h, t]) => `<a href="${h}"${h === path ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
@@ -106,8 +106,9 @@ const PAGES = [
   ['/help', 'Help – OnPurpose', 'Answers to common questions about OnPurpose.', () => `${head('Help', 'Short answers to what people run into first.')}<section class="faq">${HELP.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</section>${end('Try it with one file')}`],
   ['/privacy', 'Privacy – OnPurpose', 'What OnPurpose stores and why.', () => `${head('Privacy', 'What this software stores, and what it does with it.')}<section class="prose"><h2>What is stored</h2><p>Your name, email and a scrambled form of your password. The files, text and settings you add. The access keys for accounts you connect, which are encrypted. One cookie that keeps you signed in.</p><h2>Where it goes</h2><p>Files and text are sent to the channels you choose, when you choose. If this server uses a separate speech-to-text service, audio is sent there when you ask for automatic captions. There are no ads and no tracking scripts.</p><h2>Media links</h2><p>Some platforms fetch files by link. Those links are long, random-looking and stop working after a week. Links in podcast feeds do not expire.</p><h2>Link pages</h2><p>Link pages count visits, clicks and the site people came from. They do not store who the visitor was.</p><h2>Removing things</h2><p>Deleting an item, a channel or a workspace deletes its files from the server. You can also remove OnPurpose’s access from each platform’s own settings.</p></section>`],
   ['/terms', 'Terms – OnPurpose', 'The ground rules for using OnPurpose.', () => `${head('Terms', 'The ground rules, in plain words.')}<section class="prose"><h2>Your content</h2><p>It stays yours. Only post what you made or have permission to use, and follow the rules of each platform you connect.</p><h2>Fair use of the server</h2><p>Do not use OnPurpose for spam, for breaking the law, or to disrupt the service for others.</p><h2>No promises</h2><p>OnPurpose is free and comes as it is. Platforms change their rules and posts can fail, so keep your own copies of anything important.</p></section>`],
+  ['/return', 'Back to the app – OnPurpose', 'Finish connecting your account.', (to) => head('Almost there', 'Go back to the OnPurpose app to finish connecting your account.', to ? `<p><a class="btn" href="${xml(to)}">Open the app</a></p><p class="lede">Not using the phone app? <a href="/app#/connections">Start again on the website</a>.</p>` : '')],
   ['/404', 'Page not found – OnPurpose', 'This page does not exist.', () => head('This line doesn’t go here', 'The page may have moved.', '<p><a class="btn" href="/">Back to the start</a></p>')],
 ];
 const map = new Map(PAGES.map((p) => [p[0], p]));
-export const paths = () => PAGES.map((p) => p[0]).filter((p) => p !== '/404');
-export const page = (p) => { const x = map.get(p); return x && layout(p, x[1], x[2], x[3]()); };
+export const paths = () => PAGES.map((p) => p[0]).filter((p) => p !== '/404' && p !== '/return');
+export const page = (p, arg) => { const x = map.get(p); return x && layout(p, x[1], x[2], x[3](arg)); };

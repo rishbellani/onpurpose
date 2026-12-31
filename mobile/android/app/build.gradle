@@ -1,0 +1,22 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'io.onpurpose.app'
+    compileSdk 35
+    buildToolsVersion '35.0.0'
+    defaultConfig {
+        applicationId 'io.onpurpose.app'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '1.0.0'
+        buildConfigField 'String', 'SERVER', "\"${project.property('onpurposeServer')}\""
+    }
+    buildFeatures { buildConfig true }
+    // Phones only accept an update signed with the same key as the first install.
+    def key = System.getenv('ONPURPOSE_KEYSTORE')
+    if (key) signingConfigs { release { storeFile file(key); storePassword System.getenv('ONPURPOSE_KEY_PASSWORD'); keyAlias 'onpurpose'; keyPassword System.getenv('ONPURPOSE_KEY_PASSWORD') } }
+    buildTypes { release { minifyEnabled false; if (key) signingConfig signingConfigs.release } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies { testImplementation 'junit:junit:4.13.2' }

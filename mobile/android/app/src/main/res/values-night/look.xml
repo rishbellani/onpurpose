@@ -1,0 +1,10 @@
+<resources>
+    <color name="ground">#0f1713</color><color name="ink">#eaf1ec</color><color name="soft">#9fb0a5</color>
+    <color name="signal">#ff6b48</color><color name="signal_ink">#1b0a05</color><color name="bad">#ff8f86</color>
+    <style name="App" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/ground</item>
+        <item name="android:colorAccent">@color/signal</item>
+        <item name="android:statusBarColor">@color/ground</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>
