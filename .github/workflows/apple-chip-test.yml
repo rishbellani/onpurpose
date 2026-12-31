@@ -1,0 +1,40 @@
+name: Test the Apple chip app
+# Takes the Apple chip installer from a finished "Laptop apps" run and uses it like a person would.
+# Tries several kinds of Mac, because GitHub often has none free of one kind. All are free for public repos.
+on:
+  workflow_dispatch:
+    inputs:
+      run: { description: 'Number of the Laptop apps run', required: true }
+permissions:
+  contents: read
+  actions: read
+jobs:
+  test:
+    name: ${{ matrix.on }}
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: { on: [macos-14, macos-26] }
+    defaults:
+      run: { working-directory: desktop, shell: bash }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci && node node_modules/ffmpeg-static/install.js && npm i --no-save --no-audit --no-fund playwright-core
+        env: { GITHUB_TOKEN: '${{ github.token }}' }
+      - name: Open the installer
+        env: { GH_TOKEN: '${{ github.token }}', RUN: '${{ inputs.run }}' }
+        run: |
+          gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n OnPurpose-mac-apple-silicon-untested -D "$RUNNER_TEMP/dmg"
+          hdiutil attach "$RUNNER_TEMP"/dmg/*.dmg -mountpoint "$RUNNER_TEMP/disk" -nobrowse
+          cp -R "$RUNNER_TEMP/disk/OnPurpose.app" "$RUNNER_TEMP/OnPurpose.app"
+          node test/mac-arch.js "$RUNNER_TEMP/OnPurpose.app/Contents/MacOS/OnPurpose" arm64
+          codesign --verify --deep --strict "$RUNNER_TEMP/OnPurpose.app"
+      - name: Use it like a person would
+        timeout-minutes: 6
+        run: mkdir -p shots && APP="$RUNNER_TEMP/OnPurpose.app/Contents/MacOS/OnPurpose" node test/window.cjs shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'screens-${{ matrix.on }}', path: desktop/shots, if-no-files-found: ignore }
