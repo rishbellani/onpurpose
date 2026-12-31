@@ -17,7 +17,7 @@ The laptop app for Mac and Windows is in [`desktop/`](desktop). It does everythi
 
 Scheduled posting is planned for a later version.
 
-**Install it:** open the latest green run under [Laptop apps](https://github.com/rishbellani/onpurpose/actions/workflows/laptop.yml) (you need to be signed in to GitHub) and download the file for your laptop from **Artifacts**. The app is not signed with a paid certificate, so the first time you open it:
+**Install it:** open the latest green run under [Laptop apps](https://github.com/rishbellani/onpurpose/actions/workflows/laptop.yml) (you need to be signed in to GitHub) and download the file for your laptop from **Artifacts**: `OnPurpose-windows`, `OnPurpose-mac-apple-silicon` (M1 or newer) or `OnPurpose-mac-intel`. If only `OnPurpose-mac-apple-silicon-untested` is there, it was built but not yet tried on an Apple chip Mac. The app is not signed with a paid certificate, so the first time you open it:
 
 - **Windows:** choose **More info**, then **Run anyway**.
 - **Mac:** try to open it once, then go to **System Settings > Privacy & Security** and choose **Open Anyway**.

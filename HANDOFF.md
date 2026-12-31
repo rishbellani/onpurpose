@@ -24,11 +24,19 @@ On 31 December 2026 the owner, Rish, changed course. **Build the laptop app (Mac
 | `main.js`, `preload.cjs` | Electron window, file access, menus. The page can only use `desk.call(name, ...)` | Done |
 | `ui/` | The editor window: `index.html`, `app.js`, `app.css` | Done |
 | `test/window.cjs` | Uses the real app like a person would, and saves screenshots. `node test/window.cjs <folder>`; set `APP` to test a packaged app | Done |
-| `package.json` `build`, `.github/workflows/laptop.yml` | Mac and Windows installers, each tested after packaging | See the latest run on GitHub |
+| `package.json` `build`, `.github/workflows/laptop.yml` | Mac and Windows installers, each tested after packaging | Windows and Intel Mac pass. Apple chip Mac is built, but had not been run on a real one by 31 December 2026: GitHub had none free |
 
 Never `await app.whenReady()` at the top level of `main.js`: Electron waits for that file to finish, so the app hangs with no window.
 
 The page loads from `desk://app/`; recordings are read as `desk://media/<source|proxy|thumb|logo>/<id>`. `calls` in `main.js` lists every action the page can use. `ui/phrases.js` is copied by `engine.js` so the preview splits captions exactly as the finished video does.
+
+Lessons from the Mac builds:
+
+- GitHub cancels a Mac job after about 15 minutes if no Mac is free. That is not a failure: use `gh run rerun <id> --failed`.
+- The `ffprobe-static` package ships an Intel program labelled as Apple chip. Use `@ffprobe-installer/ffprobe`. `test/mac-arch.js` checks this on every Mac build.
+- One early Intel Mac run found an empty preview a second after opening a video. It has not come back since the test waits longer, so it was probably a slow start, but the cause was never proven.
+
+Not tested yet: posting with real accounts, and the app on anyone's own laptop.
 
 Direct posting covers Bluesky, Mastodon, Telegram and Discord, which need no company key. For the rest, the app opens the platform and shows the finished file. Unsigned installers show a warning on first open; removing it needs paid certificates (Apple is $99 a year).
 
