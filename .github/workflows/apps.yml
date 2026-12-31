@@ -5,7 +5,7 @@ on:
     inputs:
       server: { description: "Web address to build in (empty = ask on first launch)", required: false, default: "" }
 permissions: { contents: read }
-concurrency: { group: "apps-${{ github.ref }}", cancel-in-progress: true }
+concurrency: { group: "phones-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   iphone:
     runs-on: macos-15
@@ -50,7 +50,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: sudo chmod 666 /dev/kvm && npm ci --omit=dev
-      - run: cd mobile/android && gradle -q testDebugUnitTest assembleDebug -PonpurposeServer=http://10.0.2.2:3000
+      - run: cd mobile/android && ./gradlew -q testDebugUnitTest assembleDebug -PonpurposeServer=http://10.0.2.2:3000
       - name: Open the real app on an emulated phone
         run: |
           (PUBLIC_URL=http://10.0.2.2:3000 npm start > server.log 2>&1 &)
