@@ -85,6 +85,11 @@ async function openWindow() {
 app.whenReady().then(async () => {
   protocol.handle('desk', serve);
   session.defaultSession.setSpellCheckerEnabled(false);
+  if (process.platform !== 'darwin') session.defaultSession.setSpellCheckerLanguages([]);
+  // The window itself never needs the internet, so anything it or Chromium tries is refused.
+  // Posting is done by work.js, outside the window.
+  session.defaultSession.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (_, done) => done({ cancel: true }));
+  await session.defaultSession.setProxy({ mode: 'fixed_servers', proxyRules: 'http=127.0.0.1:9;https=127.0.0.1:9' });
   session.defaultSession.setPermissionRequestHandler((_, __, done) => done(false));
   const { encrypt, decrypt } = await import('./engine/util.js');
   work.setup({ outDir: path.join(app.getPath('videos'), 'OnPurpose'), font: out(path.join(here, 'assets/caption-font.otf')), vault: {
