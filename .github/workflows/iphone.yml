@@ -1,0 +1,45 @@
+name: iPhone app
+on:
+  push:
+    branches: [main]
+    paths: ["mobile/ios/**", ".github/workflows/iphone.yml"]
+  workflow_dispatch:
+    inputs:
+      server: { description: "Web address to build in (empty = ask on first launch)", required: false, default: "" }
+permissions: { contents: read }
+concurrency: { group: "iphone-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  iphone:
+    # Intel Macs are a separate pool from the Apple silicon ones, which are often full.
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    env: { SERVER: "${{ inputs.server }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: brew install xcodegen && cd mobile/ios && xcodegen
+      - name: Build the unsigned app file
+        run: |
+          cd mobile/ios
+          xcodebuild build -quiet -project OnPurpose.xcodeproj -scheme OnPurpose -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/dev CODE_SIGNING_ALLOWED=NO "ONPURPOSE_SERVER=$SERVER"
+          mkdir -p build/Payload && cp -R build/dev/Build/Products/Release-iphoneos/OnPurpose.app build/Payload/
+          cd build && zip -qry OnPurpose-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with: { name: iphone, path: "mobile/ios/build/OnPurpose-unsigned.ipa" }
+      - name: Unit tests and a look at the real app in a simulator
+        run: |
+          npm ci --omit=dev && (npm start > server.log 2>&1 &)
+          cd mobile/ios
+          SIM=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k,v in sorted(d.items()) if 'iOS' in k for x in v if 'iPhone' in x['name']][-1])")
+          xcrun simctl bootstatus "$SIM" -b
+          xcodebuild test -quiet -project OnPurpose.xcodeproj -scheme OnPurpose -destination "id=$SIM" -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO
+          mkdir -p shots
+          APP=build/sim/Build/Products/Debug-iphonesimulator/OnPurpose.app
+          xcrun simctl install "$SIM" $APP
+          xcrun simctl launch "$SIM" io.onpurpose.app && sleep 8 && xcrun simctl io "$SIM" screenshot shots/iphone-first-launch.png
+          xcrun simctl terminate "$SIM" io.onpurpose.app
+          xcrun simctl launch "$SIM" io.onpurpose.app -server http://localhost:3000 && sleep 12 && xcrun simctl io "$SIM" screenshot shots/iphone-app.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: iphone-screens, path: mobile/ios/shots, if-no-files-found: ignore }

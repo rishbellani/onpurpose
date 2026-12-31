@@ -39,8 +39,8 @@ Both apps are thin shells in `mobile/` that open the OnPurpose server. **They do
 
 - **Platform sign-ins:** Google and others refuse sign-ins inside an app window, so they open in the phone's browser. `/oauth/<channel>` then hands the answer back through `onpurpose://oauth/...`, and the app opens the same address with its own session. All the usual checks still run.
 - **Android:** `cd mobile/android && ./gradlew assembleRelease`, with `ONPURPOSE_KEYSTORE` and `ONPURPOSE_KEY_PASSWORD` set. The signing key is not in this repo; the owner keeps it. Phones refuse an update signed with a different key.
-- **iPhone:** `.github/workflows/apps.yml` builds an *unsigned* IPA on a Mac runner. iPhones only run signed apps, so it must be signed with an Apple ID or developer account before it installs. How Publik handles this has not been checked.
-- The same workflow opens both apps on emulated phones and saves screenshots. Neither has been tried on a real phone.
+- **iPhone:** `.github/workflows/iphone.yml` builds an *unsigned* IPA on a Mac runner. iPhones only run signed apps, so it must be signed with an Apple ID or developer account before it installs. How Publik handles this has not been checked.
+- That workflow and `android.yml` open the apps on emulated phones and saves screenshots. Neither has been tried on a real phone.
 
 ## Rules worth keeping
 
