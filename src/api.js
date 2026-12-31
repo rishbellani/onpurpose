@@ -18,6 +18,7 @@ const need = (v, label, max = 200) => { const s = String(v ?? '').trim(); if (!s
 const row = (table, i, ws) => get(`SELECT * FROM ${table} WHERE id=? AND ws=?`, String(i), ws) || (() => { throw new ApiError(404, 'That was not found.'); })();
 const freeSlug = (s, mine = '') => { if (get('SELECT 1 FROM bios WHERE slug=? AND id<>?', s, mine)) throw new ApiError(409, 'That page address is taken.'); };
 const LEVEL = { viewer: 0, editor: 1, owner: 2 };
+const mine = (user, level = 0) => all('SELECT ws, role FROM members WHERE user_id=?', user.id).filter((m) => LEVEL[m.role] >= level).map((m) => m.ws);
 export const SESSION_DAYS = 30;
 
 export function newSession(userId) {
@@ -46,7 +47,7 @@ function throttle(key) {
 const itemOut = (i) => ({ id: i.id, connectionId: i.connection_id, parentId: i.parent_id, title: i.title, description: i.description, kind: i.kind, link: i.link, duration: i.clip_end != null ? i.clip_end - (i.clip_start || 0) : i.duration, width: i.width, height: i.height, clipStart: i.clip_start, clipEnd: i.clip_end, status: i.status, error: i.error, published: i.published, thumb: i.thumb ? `/thumb/${i.id}?v=${i.file ? i.file.slice(-10, -4) : 0}` : i.parent_id ? `/thumb/${i.parent_id}` : null, hasCaptions: !!i.captions, url: i.file ? mediaUrl(i.file, 1) : null });
 const connOut = (c) => ({ id: c.id, platform: c.platform, name: c.name, status: c.status, error: c.error, synced: c.synced, settings: parse(c.settings, {}), feed: c.platform === 'feed' ? `${config.publicUrl}/feeds/${c.id}.xml` : undefined });
 const wfOut = (w) => ({ id: w.id, name: w.name, sourceId: w.source_id, active: !!w.active, config: parse(w.config) });
-const wsOut = (w) => ({ id: w.id, name: w.name, tz: w.tz, color: w.color, logo: w.logo ? `/logo/${w.id}?v=${w.logo.slice(0, 8)}` : null });
+const wsOut = (w) => ({ id: w.id, name: w.name, tz: w.tz, color: w.color, cap: w.cap, logo: w.logo ? `/logo/${w.id}?v=${w.logo.slice(0, 8)}` : null });
 const POSTS = `SELECT p.id,p.status,p.at,p.title,p.description,p.error,p.url,p.published,p.attempts,p.template_id templateId,p.item_id itemId,p.connection_id connectionId,p.workflow_id workflowId,c.name channel,c.platform,i.kind,i.title itemTitle,CASE WHEN i.thumb=1 OR i.parent_id IS NULL THEN i.id ELSE i.parent_id END thumbId, (i.thumb OR COALESCE((SELECT thumb FROM items x WHERE x.id=i.parent_id),0)) hasThumb FROM posts p JOIN connections c ON c.id=p.connection_id JOIN items i ON i.id=p.item_id`;
 const postOut = ({ thumbId, hasThumb, ...p }) => ({ ...p, thumb: hasThumb ? `/thumb/${thumbId}` : null });
 
@@ -57,7 +58,7 @@ function cleanWorkflow(ws, b) {
   const destinations = (Array.isArray(c.destinations) ? c.destinations : []).slice(0, 200).map((d) => {
     const k = row('connections', d.connectionId, ws);
     if (!platforms[k.platform].roles.includes('destination')) bad(`${k.name} cannot be posted to.`);
-    return { connectionId: k.id, templateId: d.templateId ? row('templates', d.templateId, ws).id : null, title: String(d.title ?? '{title}').slice(0, 1000), description: String(d.description ?? '{description}').slice(0, 10000) };
+    return { connectionId: k.id, fit: !!d.fit, templateId: d.templateId ? row('templates', d.templateId, ws).id : null, title: String(d.title ?? '{title}').slice(0, 1000), description: String(d.description ?? '{description}').slice(0, 10000) };
   });
   if (!destinations.length) bad('Add at least one destination.');
   const mode = ['manual', 'asap', 'schedule'].includes(c.mode) ? c.mode : 'manual';
@@ -93,7 +94,7 @@ export const routes = [
     if (String(body.password || '').length < 8) bad('Use at least 8 characters for the password.');
     if (get('SELECT 1 FROM users WHERE email=?', email)) throw new ApiError(409, 'That email already has an account. Sign in instead.');
     const u = { id: id(), email, name: need(body.name || email.split('@')[0], 'Name'), pass: hashPassword(String(body.password).slice(0, 500)), created: now() };
-    tx(() => { insert('users', u); if (!body.invited) newWorkspace(u.id, `${u.name}'s workspace`, body.tz); });
+    tx(() => { insert('users', u); if (!body.invited) newWorkspace(u.id, u.name, body.tz); });
     setSession(newSession(u.id));
     return { ok: true };
   }],
@@ -112,6 +113,10 @@ export const routes = [
     let list = all('SELECT w.*, m.role FROM workspaces w JOIN members m ON m.ws=w.id WHERE m.user_id=? ORDER BY w.created', user.id);
     return { user, workspaces: list.map((w) => ({ ...wsOut(w), role: w.role })), features: { transcribe: !!config.whisperUrl } };
   }],
+  // One line per client, and how every post is doing across all of them.
+  ['GET', '/clients', 'any', ({ user }) => all("SELECT w.*, m.role, (SELECT count(*) FROM connections c WHERE c.ws=w.id AND c.platform<>'upload') accounts, (SELECT count(*) FROM posts p WHERE p.ws=w.id AND p.status='published') posts, (SELECT count(*) FROM workflows f WHERE f.ws=w.id AND f.active=1) flows FROM workspaces w JOIN members m ON m.ws=w.id WHERE m.user_id=? ORDER BY w.name COLLATE NOCASE", user.id).map((w) => ({ ...wsOut(w), role: w.role, accounts: w.accounts, posts: w.posts, flows: w.flows }))],
+  ['GET', '/results', 'any', ({ user, q }) => resultsFor(mine(user), Number(q.get('days')) || 0)],
+  ['POST', '/results', 'any', async ({ user }) => { const errors = []; for (const ws of mine(user, 1)) errors.push(...await refreshResults({ ws, force: true })); return { errors }; }],
   ['POST', '/workspaces', 'any', ({ user, body }) => ({ id: tx(() => newWorkspace(user.id, need(body.name, 'A name'), body.tz)) })],
   ['POST', '/invites/accept', 'any', ({ user, body }) => {
     const v = get('SELECT * FROM invites WHERE hash=? AND expires>?', sha(String(body.token)), now());
@@ -126,12 +131,13 @@ export const routes = [
     const r = {};
     if (body.name != null) r.name = need(body.name, 'A name');
     if (body.tz != null) r.tz = validTz(body.tz) ? body.tz : bad('Unknown time zone.');
-    if (body.color != null) r.color = /^#[0-9a-f]{6}$/i.test(body.color) ? body.color : bad('Pick a colour.');
+    if (body.color != null) r.color = /^#[0-9a-f]{6}$/i.test(body.color) ? body.color : bad('Pick a color.');
+    if (body.cap !== undefined) r.cap = body.cap === null || body.cap === '' ? null : Number.isInteger(Number(body.cap)) && body.cap >= 1 && body.cap <= 1000 ? Number(body.cap) : bad('Pick a limit from 1 to 1000, or leave it empty.');
     update('workspaces', ws, r);
     return wsOut(get('SELECT * FROM workspaces WHERE id=?', ws));
   }],
   ['DELETE', '/w/:ws', 'owner', ({ ws, user }) => {
-    if (get('SELECT count(*) n FROM members WHERE user_id=?', user.id).n < 2) bad('This is your only workspace. Make another one first.');
+    if (get('SELECT count(*) n FROM members WHERE user_id=?', user.id).n < 2) bad('This is your only client. Add another one first.');
     const w = get('SELECT logo FROM workspaces WHERE id=?', ws);
     for (const i of all('SELECT * FROM items WHERE ws=? AND parent_id IS NULL', ws)) removeItem(i);
     run('DELETE FROM workspaces WHERE id=?', ws);
@@ -358,7 +364,7 @@ export const routes = [
   }],
   ['POST', '/w/:ws/posts', 'editor', ({ ws, body }) => {
     const items = (body.itemIds || []).slice(0, 500).map((i) => row('items', i, ws));
-    const destinations = (body.destinations || []).map((d) => { const c = row('connections', d.connectionId, ws); if (!platforms[c.platform].roles.includes('destination')) bad(`${c.name} cannot be posted to.`); return { connectionId: c.id, templateId: d.templateId, title: d.title, description: d.description }; });
+    const destinations = (body.destinations || []).map((d) => { const c = row('connections', d.connectionId, ws); if (!platforms[c.platform].roles.includes('destination')) bad(`${c.name} cannot be posted to.`); return { connectionId: c.id, fit: !!d.fit, templateId: d.templateId, title: d.title, description: d.description }; });
     if (!items.length || !destinations.length) bad('Pick at least one item and one channel.');
     const at = Number(body.at) > now() ? Number(body.at) : now(), gap = Math.max(0, Number(body.gapHours) || 0) * 3600000;
     const n = tx(() => items.flatMap((i, k) => makePosts({ ws }, { destinations }, i, at + k * gap, body.approval ? 'approval' : 'scheduled'))).length;
@@ -435,13 +441,15 @@ export function saveConnection(ws, p, a) {
   const old = a.externalId && get('SELECT * FROM connections WHERE ws=? AND platform=? AND external_id=?', ws, p.id, String(a.externalId));
   const r = { name: String(a.name || p.name).slice(0, 200), external_id: a.externalId ? String(a.externalId) : null, creds: encrypt(a.creds), status: 'ok', error: null };
   if (old) { update('connections', old.id, r); return get('SELECT * FROM connections WHERE id=?', old.id); }
+  const { cap } = get('SELECT cap FROM workspaces WHERE id=?', ws);
+  if (cap && get('SELECT count(*) n FROM connections WHERE ws=? AND platform=?', ws, p.id).n >= cap) throw new ApiError(409, `This client can have ${cap} ${p.name} ${cap === 1 ? 'account' : 'accounts'}. The owner can raise the limit under Clients.`);
   const c = { id: id(), ws, platform: p.id, ...r, created: now() };
   insert('connections', c);
   return get('SELECT * FROM connections WHERE id=?', c.id);
 }
 export function access(user, ws, min) {
   const m = get('SELECT role FROM members WHERE ws=? AND user_id=?', ws, user.id);
-  if (!m) throw new ApiError(404, 'That workspace was not found.');
+  if (!m) throw new ApiError(404, 'That client was not found.');
   if (LEVEL[m.role] < LEVEL[min]) throw new ApiError(403, 'Your role does not allow that.');
   return m.role;
 }

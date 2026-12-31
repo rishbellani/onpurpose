@@ -103,7 +103,7 @@ export function makePosts(wf, cfg, item, at, status) {
     const c = get('SELECT * FROM connections WHERE id=? AND ws=?', d.connectionId, wf.ws);
     if (!c) return;
     const tpl = d.templateId && get('SELECT id FROM templates WHERE id=? AND ws=?', d.templateId, wf.ws)?.id;
-    const row = { id: id(), ws: wf.ws, workflow_id: wf.id || null, item_id: item.id, connection_id: c.id, template_id: tpl || null, title: fill(d.title || '{title}', item).slice(0, 1000) || item.title, description: fill(d.description ?? '{description}', item).slice(0, 10000), status, at: at + i * (cfg.stagger || 0) * 60000, created: now() };
+    const row = { id: id(), ws: wf.ws, workflow_id: wf.id || null, item_id: item.id, connection_id: c.id, template_id: tpl || null, title: fill(d.title || '{title}', item).slice(0, 1000) || item.title, description: fill(d.description ?? '{description}', item).slice(0, 10000), status, fit: d.fit ? 1 : 0, at: at + i * (cfg.stagger || 0) * 60000, created: now() };
     if (wf.id && get('SELECT 1 FROM posts WHERE workflow_id=? AND item_id=? AND connection_id=?', wf.id, item.id, c.id)) return;
     insert('posts', row);
     out.push(row.id);
@@ -143,14 +143,21 @@ export function renderSource(item, tpl, post) {
   const cover = item.kind === 'audio' && root.thumb ? thumbPath(root.id) : null;
   return { file: path.join(MEDIA, root.file), kind: root.kind, width: root.width, height: root.height, duration: root.duration, hasAudio: true, start: item.clip_start, end: item.clip_end, captions: parse(root.captions, []), cover, logo: ws.logo && path.join(MEDIA, ws.logo), headline: tpl.headline ? fill(tpl.headline, item, { title: post?.title || item.title }) : '' };
 }
-async function produce(post, item) {
+/** The shape a platform wants, if this video is not already close to it. */
+function reshape(post, p, i) {
+  if (!post.fit || !p.shape || i.kind !== 'video' || !i.width || !i.height) return null;
+  const [w, h] = p.shape.split(':');
+  return Math.abs(i.width / i.height - w / h) < 0.06 ? null : { aspect: p.shape, captions: false, loudness: false };
+}
+async function produce(post, item, p) {
   const clip = item.clip_end != null;
   const root = clip ? get('SELECT * FROM items WHERE id=?', item.parent_id) : item;
   const ready = await ensureFile(root);
   const t = post.template_id && get('SELECT config FROM templates WHERE id=?', post.template_id);
   const full = path.join(MEDIA, ready.file);
-  if (!t && !clip) return { file: full, temp: false, info: ready };
-  const cfg = t ? cleanTemplate(parse(t.config)) : cleanTemplate({ aspect: 'original', captions: false, loudness: false });
+  const auto = !t && reshape(post, p, ready);
+  if (!t && !clip && !auto) return { file: full, temp: false, info: ready };
+  const cfg = auto ? cleanTemplate(auto) : t ? cleanTemplate(parse(t.config)) : cleanTemplate({ aspect: 'original', captions: false, loudness: false });
   const cur = get('SELECT * FROM items WHERE id=?', item.id);
   const info = await probe(full);
   const file = await render({ ...renderSource(cur, cfg, post), hasAudio: info.hasAudio }, cfg);
@@ -164,7 +171,7 @@ async function runPost(post) {
   const p = platforms[conn.platform];
   let out, sent = false;
   try {
-    out = await produce(post, item);
+    out = await produce(post, item, p);
     const mime = mimeOf(out.file), kind = mime.split('/')[0], size = fs.statSync(out.file).size;
     if (!p.media.includes(kind)) throw Object.assign(new Error(`${p.name} does not take ${kind} files. ${kind === 'audio' ? 'Pick a template to turn the sound into a video.' : 'Pick another item or template.'}`), { fatal: true });
     if (p.maxMb && size > p.maxMb * 1024 * 1024) throw Object.assign(new Error(`${p.name} accepts files up to ${p.maxMb} MB; this one is ${Math.ceil(size / 1048576)} MB.`), { fatal: true });

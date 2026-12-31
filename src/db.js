@@ -20,6 +20,7 @@ CREATE INDEX IF NOT EXISTS posts_due ON posts(status, at);
 CREATE INDEX IF NOT EXISTS posts_ws ON posts(ws, at);
 CREATE TABLE IF NOT EXISTS shares(id TEXT PRIMARY KEY, hash TEXT UNIQUE NOT NULL, ws TEXT NOT NULL REFERENCES workspaces ON DELETE CASCADE, label TEXT, created INTEGER NOT NULL);
 `);
+for (const [table, col, type] of [['workspaces', 'cap', 'INTEGER'], ['posts', 'fit', 'INTEGER NOT NULL DEFAULT 0']]) if (!db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`);
 const cache = new Map();
 const prep = (sql) => cache.get(sql) || (cache.set(sql, db.prepare(sql)), cache.get(sql));
 export const all = (sql, ...a) => prep(sql).all(...a);

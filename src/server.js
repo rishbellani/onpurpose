@@ -73,8 +73,9 @@ async function handleOauth(req, res, url) {
     access(user, s.w, 'editor');
     if (!url.searchParams.get('code')) throw new Error(url.searchParams.get('error_description') || 'The connection was cancelled.');
     const found = await finishOauth(p, url.searchParams.get('code'), c.verifier);
-    for (const a of found) saveConnection(s.w, p, a);
-    back({ ok: found.map((a) => a.name).join(', ') });
+    const saved = [];
+    for (const a of found) { try { saveConnection(s.w, p, a); saved.push(a.name); } catch (e) { return back({ ...(saved.length ? { ok: saved.join(', ') } : {}), error: e.message }); } }
+    back({ ok: saved.join(', ') });
   } catch (e) { back({ error: e.message }); }
 }
 function feedXml(res, connId) {

@@ -6,9 +6,39 @@ For whoever, person or agent, picks this up next.
 
 The owner asked for a free content repurposing app named OnPurpose (onpurpose.io), covering what paid tools in this field offer, with nothing locked, and this document in the repo. Code, name, logo, layout and wording are original. Keep it that way: do not copy another product's text, images or design.
 
-## Current direction: the laptop app (`desktop/`)
+## Current direction: a simple cross-posting website
 
-On 31 December 2026 the owner, Rish, changed course. **Build the laptop app (Mac and Windows) first.** The server version and the phone apps stay in the repo for later. Decisions so far:
+On 31 December 2026, after trying the laptop editor, Rish asked for a simple cross-poster instead. **The website (the server version) is the product now.** Rules from Rish:
+
+- Include what repurpose.io's Agency plan includes, free. **Do not add anything else without asking Rish first.**
+- A similar kind of simple layout is fine. Keep our own name, logo, wording, pictures and code.
+- Instagram, TikTok, YouTube, Facebook and X come first.
+- Scheduled posting is for a later version. The code exists (`mode: 'schedule'`) but the website does not show it.
+- Do not spend money, send email or publish releases without asking Rish.
+
+| Agency plan feature | Where it is |
+| --- | --- |
+| Unlimited posts | Nothing is counted |
+| Custom account limits per client | `workspaces.cap`, checked in `saveConnection`. Set under Clients |
+| Performance across all clients, all-time history | `GET /api/results`, Performance page |
+| Link in bio per client, with Stories | Link in bio page, `src/bio.js` |
+| Automated backups | A workflow whose destinations are Drive or Dropbox |
+| Every platform | Missing: Snapchat, Amazon, Twitch, SoundCloud |
+| Support calls | Not software |
+
+`public/app.js` was rewritten for this. In the code a client is a "workspace" and cross-posting is a "workflow". Resizing is `posts.fit` plus a platform's `shape` (see `reshape` in `src/engine.js`).
+
+**Still in the server code but not shown on the website:** clips, caption editing, templates, audiograms, approval and client review links, weekly slots, viewer roles, Mastodon, Telegram, Discord, webhooks and the hosted podcast feed. The old screens are in git at commit `d906c3c`.
+
+`node test/browser.mjs <folder>` uses the whole website in a browser with stand-in platforms and saves screenshots.
+
+**What Rish has to decide next:** where to host it (needs a server that stays on and keeps its disk; a rough guess is $7 to $25 a month) and making the developer apps. Meta, TikTok and Google review apps before the public can use them, and X may charge.
+
+## Earlier: the laptop editor (`desktop/`)
+
+Finished, and Rish did not like it. It is kept, not being worked on.
+
+These were the decisions for the laptop editor, before the switch to the website:
 
 - Everything runs on the person's laptop: no server, no sign-in, no running costs.
 - Every feature is free with no limits: recordings, videos, brands, accounts, link pages.

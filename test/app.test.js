@@ -82,6 +82,7 @@ test('private addresses are recognised', () => {
   for (const a of ['127.0.0.1', '10.1.1.1', '169.254.169.254', '::1', '::ffff:127.0.0.1', 'fd00::1', '::ffff:7f00:1']) assert.ok(isPrivate(a), a);
   for (const a of ['8.8.8.8', '2606:4700::1111']) assert.ok(!isPrivate(a), a);
 });
+const stranger = client();
 test('accounts, workspaces and roles', async () => {
   assert.equal((await me('GET', '/me')).status, 401);
   assert.equal((await me('POST', '/auth/signup', { email: 'a@b.co', password: 'short' })).status, 400);
@@ -89,6 +90,7 @@ test('accounts, workspaces and roles', async () => {
   assert.equal((await me('POST', '/auth/signup', { email: 'a@b.co', password: 'longenough', name: 'Ann', tz: 'Europe/Paris' })).status, 200);
   const m = await me('GET', '/me'); W = `/w/${m.workspaces[0].id}`;
   assert.equal(m.workspaces[0].tz, 'Europe/Paris');
+  await stranger('POST', '/auth/signup', { email: 'z@b.co', password: 'longenough' });
   const bo = client(); await bo('POST', '/auth/signup', { email: 'b@b.co', password: 'longenough' });
   assert.equal((await bo('GET', `${W}/items`)).status, 404);
   const inv = await me('POST', `${W}/invites`, { role: 'viewer' }), t = inv.url.split('/').pop();
@@ -197,6 +199,25 @@ test('results are collected and kept', async () => {
   const r = await me('GET', `${W}/results?days=30`);
   assert.equal(r.posts[0].likes, 12); assert.equal(r.channels[0].comments, 3); assert.equal(r.posts[0].views, null);
 });
+test('client limits, results across clients, and automatic shapes', async () => {
+  const b = await me('POST', '/workspaces', { name: 'Client B' }), B = `/w/${b.id}`;
+  assert.equal((await me('PATCH', B, { cap: 0 })).status, 400); assert.equal((await me('PATCH', B, { cap: 1 })).cap, 1);
+  const add = (token) => me('POST', `${B}/connections`, { platform: 'webhook', fields: { url: `http://127.0.0.1:38912/hook?${token}` } });
+  assert.ok((await add('a')).id); const no = await add('b'); assert.equal(no.status, 409); assert.match(no.error, /1 Webhook account\./);
+  assert.equal((await me('PATCH', B, { cap: null })).cap, null); assert.ok((await add('c')).id);
+  const c = (await me('GET', '/clients')).list; assert.equal(c.find((x) => x.id === b.id).accounts, 2);
+  const r = await me('GET', '/results'); assert.equal(r.posts[0].likes, 12); assert.ok(r.posts[0].client); assert.equal(r.channels[0].likes, 12);
+  assert.deepEqual((await stranger('GET', '/results')).posts, []);
+  // A wide video sent to a platform that wants vertical is reshaped; others get the original.
+  const { platforms } = await import('../src/platforms/index.js'), t = platforms.mastodon, was = t.publish; let got;
+  t.publish = async ({ file }) => { got = await probe(file); return {}; };
+  const m = (await me('GET', `${W}/connections`)).connections.find((x) => x.platform === 'mastodon');
+  const send = async (fit) => { got = null; await me('POST', `${W}/posts`, { itemIds: [video.id], destinations: [{ connectionId: m.id, fit }] }); return until(() => got, 'shape'); };
+  t.shape = '9:16'; const v = await send(true); assert.deepEqual([v.width, v.height], [1080, 1920]);
+  assert.equal((await send(false)).width, 640); delete t.shape; assert.equal((await send(true)).width, 640);
+  await until(() => !get("SELECT 1 FROM posts WHERE status IN ('publishing','rendering')"), 'finish'); t.publish = was;
+  assert.equal((await me('DELETE', B)).status, 200);
+});
 test('link pages show links and stories, count clicks and never redirect elsewhere', async () => {
   const cfg = { title: 'Ann <3', links: [{ label: 'Shop', url: 'https://example.com/shop' }] };
   assert.equal((await me('POST', `${W}/pages`, { slug: 'ann', config: { links: [{ label: 'x', url: 'javascript:alert(1)' }] } })).status, 400);
@@ -214,7 +235,7 @@ test('link pages show links and stories, count clicks and never redirect elsewhe
   run('UPDATE stories SET expires=1'); assert.ok(!(await (await fetch(`${U}/@ann`, o)).text()).includes('Behind the scenes'));
 });
 test('pages load and files outside public stay private', async () => {
-  for (const p of ['/', '/features', '/channels', '/free', '/for/agencies', '/help', '/app', '/sitemap.xml', '/app.js']) assert.equal((await fetch(`http://127.0.0.1:38911${p}`)).status, 200, p);
+  for (const p of ['/', '/platforms', '/help', '/privacy', '/terms', '/app', '/sitemap.xml', '/app.js']) assert.equal((await fetch(`http://127.0.0.1:38911${p}`)).status, 200, p);
   for (const p of ['/nope', '/..%2fpackage.json', '/%2e%2e/src/db.js', '/thumb/aw']) assert.equal((await fetch(`http://127.0.0.1:38911${p}`)).status, 404, p);
 });
 test('the phone apps get platform sign-ins handed back', async () => {

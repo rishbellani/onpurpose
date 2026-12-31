@@ -138,7 +138,7 @@ async function container(name, host, user, bearer, body, publishEdge, field) {
   return { id: r.id, url: m.permalink };
 }
 export const instagram = {
-  id: 'instagram', name: 'Instagram', roles: ['source', 'destination'], media: VI, auth: 'oauth', limit: 2200,
+  id: 'instagram', shape: '9:16', name: 'Instagram', roles: ['source', 'destination'], media: VI, auth: 'oauth', limit: 2200,
   oauth: meta('pages_show_list,pages_read_engagement,instagram_basic,instagram_content_publish,business_management'), note: 'Reels, photos and Stories, for professional accounts linked to a Page.',
   settings: [{ key: 'place', label: 'Publish as', options: ['feed', 'story'] }],
   async accounts(t) { const p = (await pages(t)).filter((x) => x.instagram_business_account); if (!p.length) throw new Error('No professional Instagram account is linked to your Pages.'); return p.map((x) => ({ name: `@${x.instagram_business_account.username}`, externalId: x.instagram_business_account.id, creds: { access_token: x.access_token, expires: 0 } })); },
@@ -170,7 +170,7 @@ export const threads = {
   },
 };
 export const tiktok = {
-  id: 'tiktok', name: 'TikTok', roles: ['source', 'destination'], media: V, auth: 'oauth', limit: 2200,
+  id: 'tiktok', shape: '9:16', name: 'TikTok', roles: ['source', 'destination'], media: V, auth: 'oauth', limit: 2200,
   oauth: { env: 'TIKTOK', authorize: 'https://www.tiktok.com/v2/auth/authorize/', token: 'https://open.tiktokapis.com/v2/oauth/token/', scope: 'user.info.basic,video.list,video.publish', idKey: 'client_key' },
   note: 'Direct posting. As a source it spots new videos; you add the original file.',
   settings: [{ key: 'privacy', label: 'Who can watch', options: ['PUBLIC_TO_EVERYONE', 'MUTUAL_FOLLOW_FRIENDS', 'SELF_ONLY'] }],
@@ -252,7 +252,7 @@ export const x = {
   },
 };
 export const pinterest = {
-  id: 'pinterest', name: 'Pinterest', roles: ['destination'], media: VI, auth: 'oauth', limit: 800, note: 'Video and image Pins.',
+  id: 'pinterest', shape: '9:16', name: 'Pinterest', roles: ['destination'], media: VI, auth: 'oauth', limit: 800, note: 'Video and image Pins.',
   oauth: { env: 'PINTEREST', authorize: 'https://www.pinterest.com/oauth/', token: 'https://api.pinterest.com/v5/oauth/token', scope: 'user_accounts:read,boards:read,pins:read,pins:write', basic: true },
   settings: [{ key: 'board', label: 'Board ID (empty = first board)' }, { key: 'link', label: 'Link for every Pin', placeholder: 'https://' }],
   async accounts(t) { const u = await api('Pinterest', 'https://api.pinterest.com/v5/user_account', { bearer: t.access_token }); return [{ name: u.username, externalId: u.id || u.username }]; },

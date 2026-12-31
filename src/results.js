@@ -25,9 +25,11 @@ export async function refreshResults({ ws, force } = {}) {
   }
   return errors;
 }
+/** One client, or several at once. Totals count every post; the list shows the best 500. */
 export function resultsFor(ws, days) {
+  const list = [ws].flat(), inWs = `p.ws IN (${list.map(() => '?')}) AND p.published>=?`, latest = 'JOIN results r ON r.post_id=p.id AND r.day=(SELECT max(day) FROM results x WHERE x.post_id=p.id)';
   const since = days ? now() - days * 24 * H : 0;
-  const posts = all(`SELECT p.id, p.title, p.url, p.published, p.item_id itemId, c.name channel, c.platform, r.views, r.likes, r.comments FROM posts p JOIN connections c ON c.id=p.connection_id JOIN results r ON r.post_id=p.id AND r.day=(SELECT max(day) FROM results x WHERE x.post_id=p.id) WHERE p.ws=? AND p.published>=? ORDER BY COALESCE(r.views, r.likes, 0) DESC LIMIT 500`, ws, since);
-  const by = Object.values(Object.groupBy(posts, (p) => `${p.platform}\n${p.channel}`)).map((l) => ({ channel: l[0].channel, platform: l[0].platform, posts: l.length, ...Object.fromEntries(['views', 'likes', 'comments'].map((k) => [k, l.some((x) => x[k] != null) ? l.reduce((a, x) => a + (x[k] || 0), 0) : null])) }));
+  const posts = all(`SELECT p.id, p.title, p.url, p.published, p.item_id itemId, c.name channel, c.platform, w.name client, r.views, r.likes, r.comments FROM posts p JOIN connections c ON c.id=p.connection_id JOIN workspaces w ON w.id=p.ws ${latest} WHERE ${inWs} ORDER BY COALESCE(r.views, r.likes, 0) DESC LIMIT 500`, ...list, since);
+  const by = all(`SELECT c.name channel, c.platform, w.name client, count(*) posts, sum(r.views) views, sum(r.likes) likes, sum(r.comments) comments FROM posts p JOIN connections c ON c.id=p.connection_id JOIN workspaces w ON w.id=p.ws ${latest} WHERE ${inWs} GROUP BY c.id ORDER BY COALESCE(sum(r.views), sum(r.likes), 0) DESC`, ...list, since);
   return { posts, channels: by };
 }
